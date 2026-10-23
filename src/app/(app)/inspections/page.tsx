@@ -1,16 +1,11 @@
 import type { Metadata } from "next";
 
-import { ModulePage } from "@/components/common/module-page";
+import { requireUser } from "@/server/auth/session";
+import { InspectionsView } from "./inspections-view";
 
-export const metadata: Metadata = { title: "Inspections" };
+export const metadata: Metadata = { title: "Site Inspections | Value Mark" };
 
-export default function InspectionsPage() {
-  return (
-    <ModulePage
-      title="Inspections"
-      description="Scheduled and completed site inspections."
-      permission="inspections.view"
-      plannedPhase="Phase 6 / B4 (Inspections and files)"
-    />
-  );
+export default async function InspectionsPage() {
+  await requireUser();
+  return <InspectionsView />;
 }

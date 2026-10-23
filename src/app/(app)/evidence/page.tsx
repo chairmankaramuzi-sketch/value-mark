@@ -1,16 +1,11 @@
 import type { Metadata } from "next";
 
-import { ModulePage } from "@/components/common/module-page";
+import { requireUser } from "@/server/auth/session";
+import { EvidenceView } from "./evidence-view";
 
-export const metadata: Metadata = { title: "Evidence" };
+export const metadata: Metadata = { title: "Comparable Market Evidence | Value Mark" };
 
-export default function EvidencePage() {
-  return (
-    <ModulePage
-      title="Evidence"
-      description="Comparable and supporting market evidence linked to jobs."
-      permission="evidence.view"
-      plannedPhase="Phase 7 / B4 (Comparable evidence)"
-    />
-  );
+export default async function EvidencePage() {
+  await requireUser();
+  return <EvidenceView />;
 }

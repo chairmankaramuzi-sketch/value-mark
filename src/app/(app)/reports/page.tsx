@@ -1,16 +1,14 @@
 import type { Metadata } from "next";
 
-import { ModulePage } from "@/components/common/module-page";
+import { requireUser } from "@/server/auth/session";
+import { listJobs } from "@/server/services/job-service";
+import { ReportsView } from "./reports-view";
 
-export const metadata: Metadata = { title: "Reports" };
+export const metadata: Metadata = { title: "Valuation Reports | Value Mark" };
 
-export default function ReportsPage() {
-  return (
-    <ModulePage
-      title="Reports"
-      description="Draft and approved report versions."
-      permission="reports.view"
-      plannedPhase="Phase 9 / B6 (Report generation)"
-    />
-  );
+export default async function ReportsPage() {
+  await requireUser();
+  const { jobs } = await listJobs({ limit: 50 });
+
+  return <ReportsView jobs={jobs} />;
 }

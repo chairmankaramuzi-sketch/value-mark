@@ -47,12 +47,14 @@ interface FieldProps {
   errors?: string[];
   /** Optional unit shown beside the input (e.g. "sq m", "UGX"). */
   unit?: string;
-  children: (props: {
-    id: string;
-    "aria-invalid": boolean;
-    "aria-describedby": string | undefined;
-    required?: boolean;
-  }) => React.ReactNode;
+  children:
+    | React.ReactNode
+    | ((props: {
+        id: string;
+        "aria-invalid": boolean;
+        "aria-describedby": string | undefined;
+        required?: boolean;
+      }) => React.ReactNode);
   className?: string;
 }
 
@@ -77,7 +79,19 @@ export function Field({ id, label, required, hint, errors, unit, children, class
       </Label>
       <div className="flex items-center gap-2">
         <div className="flex-1">
-          {children({ id, "aria-invalid": Boolean(errorId), "aria-describedby": describedBy, required })}
+          {typeof children === "function"
+            ? (children as (props: {
+                id: string;
+                "aria-invalid": boolean;
+                "aria-describedby": string | undefined;
+                required?: boolean;
+              }) => React.ReactNode)({
+                id,
+                "aria-invalid": Boolean(errorId),
+                "aria-describedby": describedBy,
+                required,
+              })
+            : children}
         </div>
         {unit && <span className="text-sm text-muted-foreground">{unit}</span>}
       </div>

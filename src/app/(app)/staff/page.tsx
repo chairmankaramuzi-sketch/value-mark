@@ -1,16 +1,11 @@
 import type { Metadata } from "next";
 
-import { ModulePage } from "@/components/common/module-page";
+import { requireUser } from "@/server/auth/session";
+import { StaffView } from "./staff-view";
 
-export const metadata: Metadata = { title: "Staff & Users" };
+export const metadata: Metadata = { title: "Staff Directory | Value Mark" };
 
-export default function StaffUsersPage() {
-  return (
-    <ModulePage
-      title="Staff & Users"
-      description="Manage staff accounts and role assignments."
-      permission="users.manage"
-      plannedPhase="Phase 11 / B2 (Staff and users)"
-    />
-  );
+export default async function StaffPage() {
+  await requireUser();
+  return <StaffView />;
 }
