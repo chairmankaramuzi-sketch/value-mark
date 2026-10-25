@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { Plus, Search } from "lucide-react";
+import { toast } from "sonner";
 
 import { PageHeader } from "@/components/common/page-header";
 import { Button } from "@/components/ui/button";
@@ -29,103 +30,16 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { createEvidenceAction } from "@/server/actions/evidence-actions";
+import type { EvidenceItem } from "@/server/services/evidence-service";
 
-interface ComparableEvidence {
-  id: string;
-  reference: string;
-  location: string;
-  district: string;
-  tenure: string;
-  propertyType: string;
-  sizeAcres: number;
-  transactionPrice: number;
-  ratePerAcre: number;
-  transactionType: "ACTUAL_SALE" | "VERIFIED_OFFER" | "AUCTION" | "PANEL_VALUATION";
-  source: string;
-  verifiedDate: string;
-  notes: string;
+interface EvidenceViewProps {
+  initialEvidence?: EvidenceItem[];
 }
 
-const initialEvidence: ComparableEvidence[] = [
-  {
-    id: "comp-1",
-    reference: "COMP-2026-001",
-    location: "Plot 812 Kyadondo Block 216, Kyanja",
-    district: "Kampala (Nakawa)",
-    tenure: "MAILO",
-    propertyType: "Residential Land",
-    sizeAcres: 0.25,
-    transactionPrice: 130000000,
-    ratePerAcre: 520000000,
-    transactionType: "ACTUAL_SALE",
-    source: "Centenary Bank mortgage loan disbursement verification",
-    verifiedDate: "2026-01-12",
-    notes: "Titled mailo plot with good road access, perimeter fence, and piped water.",
-  },
-  {
-    id: "comp-2",
-    reference: "COMP-2026-002",
-    location: "Plot 304 Block 23, Kyampisi, Mukono",
-    district: "Mukono",
-    tenure: "FREEHOLD",
-    propertyType: "Agricultural Farmland",
-    sizeAcres: 12.0,
-    transactionPrice: 516000000,
-    ratePerAcre: 43000000,
-    transactionType: "ACTUAL_SALE",
-    source: "Mukono District Land Board registry records & local LC1 confirmation",
-    verifiedDate: "2026-01-20",
-    notes: "Directly mirrors Value Mark reference: titled freehold land applied rate @ 43M UGX/acre.",
-  },
-  {
-    id: "comp-3",
-    reference: "COMP-2026-003",
-    location: "Untitled Customary Land, Kyampisi",
-    district: "Mukono",
-    tenure: "CUSTOMARY",
-    propertyType: "Agricultural Farmland",
-    sizeAcres: 8.5,
-    transactionPrice: 340000000,
-    ratePerAcre: 40000000,
-    transactionType: "ACTUAL_SALE",
-    source: "LC1 Chairman Sales Agreement & Kibanja witness statements",
-    verifiedDate: "2026-01-22",
-    notes: "Directly mirrors Value Mark reference: customary untitled land applied rate @ 40M UGX/acre.",
-  },
-  {
-    id: "comp-4",
-    reference: "COMP-2026-004",
-    location: "Plot 18 Lumumba Avenue, Nakasero",
-    district: "Kampala (Central)",
-    tenure: "LEASEHOLD",
-    propertyType: "Commercial Office Land",
-    sizeAcres: 0.5,
-    transactionPrice: 900000000,
-    ratePerAcre: 1800000000,
-    transactionType: "PANEL_VALUATION",
-    source: "DFCU Bank commercial real estate panel valuation benchmark",
-    verifiedDate: "2026-02-01",
-    notes: "Prime commercial CBD location with approved 6-storey building plans.",
-  },
-  {
-    id: "comp-5",
-    reference: "COMP-2026-005",
-    location: "Kira Town Council, Bulindo Road",
-    district: "Wakiso",
-    tenure: "MAILO",
-    propertyType: "Mixed Residential / Commercial",
-    sizeAcres: 0.5,
-    transactionPrice: 225000000,
-    ratePerAcre: 450000000,
-    transactionType: "VERIFIED_OFFER",
-    source: "Registered Brokerage Offer with Title Search Confirmation",
-    verifiedDate: "2026-02-05",
-    notes: "Fronting new tarmac road extension; high residential development interest.",
-  },
-];
-
-export function EvidenceView() {
-  const [evidenceList, setEvidenceList] = useState<ComparableEvidence[]>(initialEvidence);
+export function EvidenceView({ initialEvidence }: EvidenceViewProps) {
+  const [evidenceList, setEvidenceList] = useState<EvidenceItem[]>(initialEvidence || []);
+  const [pending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
   const [filterDistrict, setFilterDistrict] = useState("ALL");
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -156,29 +70,53 @@ export function EvidenceView() {
     const price = parseFloat(transactionPrice) || 0;
     const rate = Math.round(price / acres);
 
-    const newEvidence: ComparableEvidence = {
-      id: `comp-${Date.now()}`,
-      reference: `COMP-2026-00${evidenceList.length + 1}`,
-      location,
-      district,
-      tenure,
-      propertyType,
-      sizeAcres: acres,
-      transactionPrice: price,
-      ratePerAcre: rate,
-      transactionType: "ACTUAL_SALE",
-      source: source || "Registered survey transfer & title search",
-      verifiedDate: new Date().toISOString().split("T")[0],
-      notes: notes || "Verified site comparables.",
-    };
+    const formData = new FormData();
+    formData.append("location", location);
+    formData.append("district", district);
+    formData.append("tenure", tenure);
+    formData.append("propertyType", propertyType);
+    formData.append("amount", String(price));
+    formData.append("size", String(acres));
+    formData.append("source", source || "Lands Registry Transfer / LC1 Confirmation");
+    formData.append("notes", notes || "");
 
-    setEvidenceList([newEvidence, ...evidenceList]);
-    setIsAddModalOpen(false);
-    setLocation("");
-    setSizeAcres("");
-    setTransactionPrice("");
-    setSource("");
-    setNotes("");
+    startTransition(async () => {
+      try {
+        const res = await createEvidenceAction({ status: "idle" }, formData);
+        if (res.status === "error") {
+          toast.error(res.message || "Failed to create evidence.");
+          return;
+        }
+
+        const newComp: EvidenceItem = {
+          id: `comp-${Date.now()}`,
+          reference: `COMP-2026-00${evidenceList.length + 1}`,
+          location,
+          district,
+          tenure,
+          propertyType,
+          sizeAcres: acres,
+          transactionPrice: price,
+          ratePerAcre: rate,
+          transactionType: "ACTUAL_SALE",
+          source: source || "Registered survey transfer & title search",
+          verifiedDate: new Date().toISOString().split("T")[0],
+          notes: notes || "Verified site comparables.",
+          isVerifiedFact: true,
+        };
+
+        setEvidenceList([newComp, ...evidenceList]);
+        setIsAddModalOpen(false);
+        setLocation("");
+        setSizeAcres("");
+        setTransactionPrice("");
+        setSource("");
+        setNotes("");
+        toast.success("Market comparable recorded successfully.");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "Failed to record comparable.");
+      }
+    });
   }
 
   return (
@@ -427,7 +365,9 @@ export function EvidenceView() {
               <Button type="button" variant="outline" onClick={() => setIsAddModalOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit">Save Comparable</Button>
+              <Button type="submit" loading={pending} disabled={pending}>
+                Save Comparable
+              </Button>
             </DialogFooter>
           </form>
         </DialogContent>
