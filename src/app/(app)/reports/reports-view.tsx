@@ -139,7 +139,10 @@ export function ReportsView({ jobs }: ReportsViewProps) {
             <TableBody>
               {filtered.map((job) => {
                 const omv = job.parcels.reduce((sum, p) => sum + Number(p.marketValue || 0), 0);
-                const fsv = job.parcels.reduce((sum, p) => sum + Number(p.forcedSaleValue || 0), 0);
+                const fsv = job.parcels.reduce(
+                  (sum, p) => sum + Number(p.forcedSaleValue ?? Math.round(Number(p.marketValue || 0) * 0.65)),
+                  0,
+                );
 
                 return (
                   <TableRow key={job.id}>
